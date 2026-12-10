@@ -20,7 +20,7 @@
       width: 90%; padding: 10px; margin-top: 15px; background: #0f1923; border: 1px solid #444;
       color: white; font-size: 1.1rem; text-align: center; text-transform: uppercase;
     }
-    #status { margin-top: 15px; color: #00f5d4; font-weight: bold; min-height: 24px; }
+    #status { margin-top: 15px; color: #00f5d4; font-weight: bold; min-height: 24px; line-height: 1.4; }
     #hud { display: none; position: absolute; inset: 0; pointer-events: none; }
     #crosshair {
       position: absolute; top: 50%; left: 50%; width: 12px; height: 12px;
@@ -53,7 +53,7 @@
       <div style="margin: 15px 0; color: #888;">— OR —</div>
       <input type="text" id="joinInput" placeholder="Enter Room Code" maxlength="6">
       <button id="joinBtn">Join Game</button>
-      <div id="status"></div>
+      <div id="status">Ready to connect</div>
     </div>
   </div>
 
@@ -65,37 +65,57 @@
   </div>
 
   <script>
+    const statusEl = document.getElementById('status');
+
+    // Verify libraries loaded properly
+    if (typeof THREE === 'undefined' || typeof Peer === 'undefined') {
+      statusEl.style.color = '#ff4655';
+      statusEl.innerText = 'Error: Libraries failed to load. Check internet connection.';
+    }
+
     // --- MULTIPLAYER SETUP (PeerJS) ---
     let peer, conn;
-    const statusEl = document.getElementById('status');
     const roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
 
     document.getElementById('hostBtn').onclick = () => {
+      statusEl.style.color = '#00f5d4';
       statusEl.innerText = "Creating room...";
-      peer = new Peer('VALO1V1-' + roomCode);
-      peer.on('open', () => {
-        statusEl.innerHTML = `Room Code: <span style="font-size:1.4em;color:#fff">${roomCode}</span><br>Waiting for friend...`;
-      });
-      peer.on('error', (err) => {
-        statusEl.innerText = "Error: " + err.type + " (Refresh & try again)";
-      });
-      peer.on('connection', (connection) => {
-        conn = connection;
-        setupConnection();
-      });
+      try {
+        peer = new Peer('VALO1V1-' + roomCode);
+        peer.on('open', () => {
+          statusEl.innerHTML = `Room Code: <span style="font-size:1.5em;color:#fff;letter-spacing:2px;">${roomCode}</span><br>Waiting for friend to join...`;
+        });
+        peer.on('error', (err) => {
+          statusEl.style.color = '#ff4655';
+          statusEl.innerText = "Network Error: " + err.type;
+        });
+        peer.on('connection', (connection) => {
+          conn = connection;
+          setupConnection();
+        });
+      } catch (e) {
+        statusEl.style.color = '#ff4655';
+        statusEl.innerText = "Error: " + e.message;
+      }
     };
 
     document.getElementById('joinBtn').onclick = () => {
       const code = document.getElementById('joinInput').value.trim().toUpperCase();
-      if (!code) return;
-      statusEl.innerText = "Connecting...";
+      if (!code) {
+        statusEl.style.color = '#ff4655';
+        statusEl.innerText = "Please enter a Room Code first!";
+        return;
+      }
+      statusEl.style.color = '#00f5d4';
+      statusEl.innerText = "Connecting to " + code + "...";
       peer = new Peer();
       peer.on('open', () => {
         conn = peer.connect('VALO1V1-' + code);
         setupConnection();
       });
       peer.on('error', (err) => {
-        statusEl.innerText = "Could not find room: " + err.type;
+        statusEl.style.color = '#ff4655';
+        statusEl.innerText = "Could not connect: " + err.type;
       });
     };
 
@@ -106,6 +126,10 @@
         initGame();
       });
       conn.on('data', handleNetworkData);
+      conn.on('close', () => {
+        alert("Other player disconnected!");
+        location.reload();
+      });
     }
 
     // --- 3D GAME ENGINE (Three.js) ---
@@ -237,294 +261,3 @@
       raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
 
       const wallHits = raycaster.intersectObjects(wallMeshes);
-      const enemyHits = raycaster.intersectObjects(enemyMesh.children);
-
-      if (enemyHits.length > 0) {
-        const enemyDist = enemyHits[0].distance;
-        const wallDist = wallHits.length > 0 ? wallHits[0].distance : Infinity;
-        if (enemyDist < wallDist) {
-          const isHeadshot = enemyHits[0].object.name === "HEAD";
-          const dmg = isHeadshot ? 100 : 35;
-          conn.send({ type: 'hit', dmg });
-        }
-      }
-    }
-
-    function handleNetworkData(data) {
-      if (data.type === 'move') {
-        enemyMesh.position.set(data.x, data.y, data.z);
-        enemyMesh.rotation.y = data.ry;
-      } else if (data.type === 'hit') {
-        myHp -= data.dmg;
-        if (myHp <= 0) {
-          conn.send({ type: 'kill' });
-          enemyScore++;
-          document.getElementById('enemyScore').innerText = enemyScore;
-          respawn();
-        }
-        document.getElementById('hp').innerText = myHp;
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>1v1 Arena Shooter</title>
-  <style>
-    body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f1923; color: white; user-select: none; }
-    #menu {
-      position: absolute; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; background: rgba(15, 25, 35, 0.92); z-index: 10;
-    }
-    h1 { color: #ff4655; letter-spacing: 3px; text-transform: uppercase; font-size: 3rem; margin-bottom: 10px; }
-    .box { background: #1f2731; padding: 25px; border-radius: 6px; border-top: 4px solid #ff4655; text-align: center; width: 320px; }
-    button {
-      background: #ff4655; color: white; border: none; padding: 12px 20px; font-size: 1rem;
-      font-weight: bold; cursor: pointer; width: 100%; margin-top: 10px; text-transform: uppercase; letter-spacing: 1px;
-    }
-    button:hover { background: #e03a48; }
-    input {
-      width: 90%; padding: 10px; margin-top: 15px; background: #0f1923; border: 1px solid #444;
-      color: white; font-size: 1.1rem; text-align: center; text-transform: uppercase;
-    }
-    #status { margin-top: 15px; color: #00f5d4; font-weight: bold; min-height: 24px; }
-    #hud { display: none; position: absolute; inset: 0; pointer-events: none; }
-    #crosshair {
-      position: absolute; top: 50%; left: 50%; width: 12px; height: 12px;
-      transform: translate(-50%, -50%);
-    }
-    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: #00f5d4; }
-    #crosshair::before { top: 5px; left: 0; width: 12px; height: 2px; }
-    #crosshair::after { left: 5px; top: 0; width: 2px; height: 12px; }
-    #stats {
-      position: absolute; bottom: 25px; left: 25px; font-size: 1.5rem; font-weight: bold;
-      background: rgba(15, 25, 35, 0.7); padding: 10px 20px; border-left: 4px solid #ff4655;
-    }
-    #scoreboard {
-      position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
-      font-size: 1.8rem; font-weight: bold; background: rgba(15, 25, 35, 0.8); padding: 8px 25px; border-radius: 4px;
-    }
-    #instructions {
-      position: absolute; top: 20px; right: 20px; font-size: 0.9rem; color: #aaa; text-align: right;
-    }
-  </style>
-  <script src="https://cloudflare.com"></script>
-  <script src="https://unpkg.com"></script>
-</head>
-<body>
-
-  <div id="menu">
-    <h1>1v1 Duel</h1>
-    <div class="box">
-      <button id="hostBtn">Host Game</button>
-      <div style="margin: 15px 0; color: #888;">— OR —</div>
-      <input type="text" id="joinInput" placeholder="Enter Room Code" maxlength="6">
-      <button id="joinBtn">Join Game</button>
-      <div id="status"></div>
-    </div>
-  </div>
-
-  <div id="hud">
-    <div id="scoreboard">YOU: <span id="myScore">0</span> | ENEMY: <span id="enemyScore">0</span></div>
-    <div id="instructions">Click screen to lock mouse<br>WASD: Move | SPACE: Jump | CLICK: Shoot</div>
-    <div id="crosshair"></div>
-    <div id="stats">HP: <span id="hp">100</span></div>
-  </div>
-
-  <script>
-    // --- MULTIPLAYER SETUP (PeerJS) ---
-    let peer, conn;
-    const statusEl = document.getElementById('status');
-    const roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
-
-    document.getElementById('hostBtn').onclick = () => {
-      statusEl.innerText = "Creating room...";
-      peer = new Peer('VALO1V1-' + roomCode);
-      peer.on('open', () => {
-        statusEl.innerHTML = `Room Code: <span style="font-size:1.4em;color:#fff">${roomCode}</span><br>Waiting for friend...`;
-      });
-      peer.on('error', (err) => {
-        statusEl.innerText = "Error: " + err.type + " (Refresh & try again)";
-      });
-      peer.on('connection', (connection) => {
-        conn = connection;
-        setupConnection();
-      });
-    };
-
-    document.getElementById('joinBtn').onclick = () => {
-      const code = document.getElementById('joinInput').value.trim().toUpperCase();
-      if (!code) return;
-      statusEl.innerText = "Connecting...";
-      peer = new Peer();
-      peer.on('open', () => {
-        conn = peer.connect('VALO1V1-' + code);
-        setupConnection();
-      });
-      peer.on('error', (err) => {
-        statusEl.innerText = "Could not find room: " + err.type;
-      });
-    };
-
-    function setupConnection() {
-      conn.on('open', () => {
-        document.getElementById('menu').style.display = 'none';
-        document.getElementById('hud').style.display = 'block';
-        initGame();
-      });
-      conn.on('data', handleNetworkData);
-    }
-
-    // --- 3D GAME ENGINE (Three.js) ---
-    let scene, camera, renderer, enemyMesh, gunMesh, floor;
-    let myHp = 100, myScore = 0, enemyScore = 0;
-    let velocity = new THREE.Vector3();
-    let canJump = false;
-    const keys = {};
-    const walls = [];
-    const wallMeshes = [];
-    const spawnPoints = [
-      new THREE.Vector3(-18, 2, -18),
-      new THREE.Vector3(18, 2, 18),
-      new THREE.Vector3(-18, 2, 18),
-      new THREE.Vector3(18, 2, -18)
-    ];
-
-    function initGame() {
-      scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x87ceeb);
-      scene.fog = new THREE.Fog(0x87ceeb, 10, 80);
-
-      camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-      respawn();
-
-      renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      document.body.appendChild(renderer.domElement);
-
-      // Lighting
-      const light = new THREE.DirectionalLight(0xffffff, 1);
-      light.position.set(10, 30, 10);
-      scene.add(light);
-      scene.add(new THREE.AmbientLight(0x404040, 1.5));
-
-      // Floor
-      floor = new THREE.Mesh(
-        new THREE.BoxGeometry(50, 1, 50),
-        new THREE.MeshLambertMaterial({ color: 0x3a4454 })
-      );
-      floor.position.y = -0.5;
-      scene.add(floor);
-
-      // Arena Walls & Cover
-      createBox(0, 2.5, -25, 50, 5, 1, 0x1f2731);
-      createBox(0, 2.5, 25, 50, 5, 1, 0x1f2731);
-      createBox(-25, 2.5, 0, 1, 5, 50, 0x1f2731);
-      createBox(25, 2.5, 0, 1, 5, 50, 0x1f2731);
-
-      // Mid Cover
-      createBox(0, 1.5, 0, 4, 3, 4, 0xd9822b);
-      createBox(-10, 1.5, -8, 3, 3, 6, 0x5c6b73);
-      createBox(10, 1.5, 8, 3, 3, 6, 0x5c6b73);
-      createBox(-10, 1.5, 10, 4, 3, 4, 0xd9822b);
-      createBox(10, 1.5, -10, 4, 3, 4, 0xd9822b);
-
-      // First-Person Gun Model
-      gunMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 0.15, 0.6),
-        new THREE.MeshLambertMaterial({ color: 0x222222 })
-      );
-      gunMesh.position.set(0.3, -0.25, -0.5);
-      camera.add(gunMesh);
-      scene.add(camera);
-
-      // Enemy Player Avatar
-      enemyMesh = new THREE.Group();
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(1, 1.8, 1),
-        new THREE.MeshLambertMaterial({ color: 0xff4655 })
-      );
-      body.position.y = -0.9;
-      const head = new THREE.Mesh(
-        new THREE.BoxGeometry(0.6, 0.6, 0.6),
-        new THREE.MeshLambertMaterial({ color: 0xffccaa })
-      );
-      head.position.y = 0.3;
-      head.name = "HEAD";
-      enemyMesh.add(body);
-      enemyMesh.add(head);
-      enemyMesh.position.set(0, -10, 0);
-      scene.add(enemyMesh);
-
-      // Controls & Events
-      document.addEventListener('keydown', e => keys[e.code] = true);
-      document.addEventListener('keyup', e => keys[e.code] = false);
-      document.body.onclick = () => {
-        if (document.getElementById('hud').style.display === 'block') {
-          document.body.requestPointerLock();
-        }
-      };
-      document.addEventListener('mousemove', onMouseMove);
-      document.addEventListener('mousedown', shoot);
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
-
-      animate();
-    }
-
-    function createBox(x, y, z, w, h, d, color) {
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(w, h, d),
-        new THREE.MeshLambertMaterial({ color })
-      );
-      mesh.position.set(x, y, z);
-      scene.add(mesh);
-      wallMeshes.push(mesh);
-      walls.push(new THREE.Box3().setFromObject(mesh));
-    }
-
-    function onMouseMove(e) {
-      if (document.pointerLockElement !== document.body) return;
-      camera.rotation.order = 'YXZ';
-      camera.rotation.y -= e.movementX * 0.002;
-      camera.rotation.x -= e.movementY * 0.002;
-      camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camera.rotation.x));
-    }
-
-    function shoot() {
-      if (document.pointerLockElement !== document.body) return;
-
-      gunMesh.position.z = -0.35;
-      setTimeout(() => gunMesh.position.z = -0.5, 80);
-
-      const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-
-      const wallHits = raycaster.intersectObjects(wallMeshes);
-      const enemyHits = raycaster.intersectObjects(enemyMesh.children);
-
-      if (enemyHits.length > 0) {
-        const enemyDist = enemyHits[0].distance;
-        const wallDist = wallHits.length > 0 ? wallHits[0].distance : Infinity;
-        if (enemyDist < wallDist) {
-          const isHeadshot = enemyHits[0].object.name === "HEAD";
-          const dmg = isHeadshot ? 100 : 35;
-          conn.send({ type: 'hit', dmg });
-        }
-      }
-    }
-
-    function handleNetworkData(data) {
-      if (data.type === 'move') {
-        enemyMesh.position.set(data.x, data.y, data.z);
-        enemyMesh.rotation.y = data.ry;
-      } else if (data.type === 'hit') {
-        myHp -= data.dmg;
-        if (myHp <= 0) {
-          conn.send({ type: 'kill' });
-          enemyScore++;
-          document.getElementById('enemyScore').innerText = enemyScore;
-          respawn();
-        }
-        document.getElementById('hp').innerText = myHp;
