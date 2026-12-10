@@ -1,275 +1,259 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>3D Homestead Farm</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-  body { overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; background: #1a261a; }
-  canvas { display: block; width: 100vw; height: 100vh; }
-
-  #crosshair {
-    position: fixed; top: 50%; left: 50%;
-    width: 14px; height: 14px;
-    transform: translate(-50%, -50%);
-    pointer-events: none; z-index: 10;
-  }
-  #crosshair::before, #crosshair::after {
-    content: ''; position: absolute; background: rgba(255, 255, 255, 0.9);
-    box-shadow: 0 0 4px rgba(0,0,0,0.8);
-  }
-  #crosshair::before { top: 6px; left: 0; width: 14px; height: 2px; }
-  #crosshair::after { top: 0; left: 6px; width: 2px; height: 14px; }
-
-  #hud {
-    position: fixed; top: 16px; left: 16px;
-    color: #fff; background: rgba(20, 25, 20, 0.78);
-    padding: 12px 18px; border-radius: 12px;
-    backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.15);
-    pointer-events: none; z-index: 10; line-height: 1.5;
-  }
-  #hud h2 { font-size: 18px; color: #8be28b; margin-bottom: 4px; }
-  .stat { font-size: 14px; }
-
-  #prompt {
-    position: fixed; top: 56%; left: 50%;
-    transform: translate(-50%, -50%);
-    background: rgba(0, 0, 0, 0.75); color: #fff;
-    padding: 8px 16px; border-radius: 20px; font-size: 14px;
-    pointer-events: none; z-index: 10; display: none;
-    border: 1px solid rgba(255,255,255,0.2);
-  }
-
-  #hotbar {
-    position: fixed; bottom: 20px; left: 50%;
-    transform: translateX(-50%);
-    display: flex; gap: 8px; z-index: 10;
-    background: rgba(20, 25, 20, 0.8); padding: 8px;
-    border-radius: 14px; border: 1px solid rgba(255,255,255,0.15);
-  }
-  .slot {
-    width: 74px; height: 68px; border-radius: 10px;
-    background: rgba(255,255,255,0.08); color: #ddd;
-    display: flex; flex-direction: column; align-items: center;
-    justify-content: center; font-size: 11px; text-align: center;
-    border: 2px solid transparent; padding: 4px;
-  }
-  .slot.active {
-    border-color: #7ee787; background: rgba(126, 231, 135, 0.2);
-    color: #fff; font-weight: bold;
-  }
-  .slot span.key { font-size: 10px; opacity: 0.7; margin-bottom: 2px; }
-
-  #lock-screen {
-    position: fixed; inset: 0; background: rgba(10, 15, 10, 0.82);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    color: #fff; z-index: 30; text-align: center; gap: 16px; padding: 20px;
-  }
-  #lock-screen h1 { font-size: 42px; color: #8be28b; }
-  #lock-screen p { font-size: 16px; max-width: 500px; line-height: 1.6; color: #e0e0e0; }
-  #start-btn {
-    background: #4caf50; color: #fff; border: none;
-    padding: 16px 44px; font-size: 22px; font-weight: bold;
-    border-radius: 14px; cursor: pointer;
-    box-shadow: 0 6px 20px rgba(76, 175, 80, 0.45);
-  }
-  #start-btn:hover { background: #5cc460; }
-
-  #shop-modal {
-    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75);
-    display: none; align-items: center; justify-content: center; z-index: 25;
-  }
-  .shop-box {
-    background: #1e241e; color: #fff; width: 640px; max-width: 92vw;
-    max-height: 85vh; overflow-y: auto; border-radius: 16px;
-    padding: 24px; border: 1px solid #4a5d4a;
-  }
-  .shop-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
-  .item-card {
-    background: #2a332a; padding: 12px; border-radius: 10px;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
-  }
-  .shop-box button {
-    background: #4caf50; color: #fff; border: none; padding: 8px 12px;
-    border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 13px;
-  }
-  .shop-box button:hover { background: #5cc460; }
-  .shop-box button:disabled { background: #555; cursor: not-allowed; opacity: 0.6; }
-  .close-btn { background: #c94a4a !important; }
-  .close-btn:hover { background: #df5b5b !important; }
-</style>
+  <meta charset="UTF-8">
+  <title>1v1 Arena Shooter</title>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f1923; color: white; user-select: none; }
+    #menu {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; background: rgba(15, 25, 35, 0.92); z-index: 10;
+    }
+    h1 { color: #ff4655; letter-spacing: 3px; text-transform: uppercase; font-size: 3rem; margin-bottom: 10px; }
+    .box { background: #1f2731; padding: 25px; border-radius: 6px; border-top: 4px solid #ff4655; text-align: center; width: 320px; }
+    button {
+      background: #ff4655; color: white; border: none; padding: 12px 20px; font-size: 1rem;
+      font-weight: bold; cursor: pointer; width: 100%; margin-top: 10px; text-transform: uppercase; letter-spacing: 1px;
+    }
+    button:hover { background: #e03a48; }
+    input {
+      width: 90%; padding: 10px; margin-top: 15px; background: #0f1923; border: 1px solid #444;
+      color: white; font-size: 1.1rem; text-align: center; text-transform: uppercase;
+    }
+    #status { margin-top: 15px; color: #00f5d4; font-weight: bold; min-height: 24px; }
+    #hud { display: none; position: absolute; inset: 0; pointer-events: none; }
+    #crosshair {
+      position: absolute; top: 50%; left: 50%; width: 12px; height: 12px;
+      transform: translate(-50%, -50%);
+    }
+    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: #00f5d4; }
+    #crosshair::before { top: 5px; left: 0; width: 12px; height: 2px; }
+    #crosshair::after { left: 5px; top: 0; width: 2px; height: 12px; }
+    #stats {
+      position: absolute; bottom: 25px; left: 25px; font-size: 1.5rem; font-weight: bold;
+      background: rgba(15, 25, 35, 0.7); padding: 10px 20px; border-left: 4px solid #ff4655;
+    }
+    #scoreboard {
+      position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+      font-size: 1.8rem; font-weight: bold; background: rgba(15, 25, 35, 0.8); padding: 8px 25px; border-radius: 4px;
+    }
+    #instructions {
+      position: absolute; top: 20px; right: 20px; font-size: 0.9rem; color: #aaa; text-align: right;
+    }
+  </style>
+  <!-- Load Three.js and PeerJS from CDN -->
+  <script src="https://cloudflare.com"></script>
+  <script src="https://unpkg.com"></script>
 </head>
 <body>
 
-<div id="crosshair"></div>
-
-<div id="hud">
-  <h2>3D Homestead</h2>
-  <div class="stat">Coins: <strong id="coins">50</strong></div>
-  <div class="stat">Water Can: <strong id="water-lvl">100%</strong></div>
-  <div class="stat">Harvested Crops: <strong id="crops-count">0</strong></div>
-  <div class="stat">Weather: <strong id="weather-txt">Sunny</strong></div>
-</div>
-
-<div id="prompt">Press [E] to interact</div>
-<div id="hotbar"></div>
-
-<div id="lock-screen">
-  <h1>3D Homestead Farm</h1>
-  <p>
-    <strong>WASD</strong> Move &bull; <strong>Mouse</strong> Look Around &bull; <strong>Left Click</strong> Use Tool / Plant / Harvest<br>
-    <strong>1–6</strong> Select Slot &bull; <strong>E</strong> Open Barn Shop / Refill Water at Well<br>
-    <em>Water dry soil first, then plant seeds! Press ESC anytime to pause.</em>
-  </p>
-  <button id="start-btn">START</button>
-</div>
-
-<div id="shop-modal">
-  <div class="shop-box">
-    <div class="shop-header">
-      <h2>Barn Trading Post &amp; Automation</h2>
-      <button class="close-btn" id="close-shop">Close [ESC]</button>
+  <div id="menu">
+    <h1>1v1 Duel</h1>
+    <div class="box">
+      <button id="hostBtn">Host Game</button>
+      <div style="margin: 15px 0; color: #888;">— OR —</div>
+      <input type="text" id="joinInput" placeholder="Enter Room Code" maxlength="6">
+      <button id="joinBtn">Join Game</button>
+      <div id="status"></div>
     </div>
-    <p style="margin-bottom:14px; font-size:14px; color:#ccc;">
-      Sell harvested crops or buy seeds, tool upgrades, and automated farm machines.
-    </p>
-    <div style="margin-bottom:16px;">
-      <button id="sell-all-btn" style="width:100%; padding:12px; font-size:15px; background:#e09f3e;">
-        Sell All Harvested Crops (<span id="sell-val">0</span> Coins)
-      </button>
-    </div>
-    <div class="shop-grid" id="shop-items"></div>
   </div>
-</div>
 
-<script>
-(function() {
-  var scriptEl = document.createElement('script');
-  scriptEl.src = atob('aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvdGhyZWUuanMvcjEyOC90aHJlZS5taW4uanM=');
-  scriptEl.onload = initGame;
-  document.head.appendChild(scriptEl);
-})();
+  <div id="hud">
+    <div id="scoreboard">YOU: <span id="myScore">0</span> | ENEMY: <span id="enemyScore">0</span></div>
+    <div id="instructions">Click screen to lock mouse<br>WASD: Move | SPACE: Jump | CLICK: Shoot</div>
+    <div id="crosshair"></div>
+    <div id="stats">HP: <span id="hp">100</span></div>
+  </div>
 
-function initGame() {
-  var lockScreen = document.getElementById('lock-screen');
-  var startBtn = document.getElementById('start-btn');
-  var shopModal = document.getElementById('shop-modal');
-  var isPlaying = false;
-  var yaw = 0;
-  var pitch = 0;
+  <script>
+    // --- MULTIPLAYER SETUP (PeerJS) ---
+    let peer, conn;
+    const statusEl = document.getElementById('status');
+    const roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
 
-  function startGame() {
-    isPlaying = true;
-    lockScreen.style.display = 'none';
-    try {
-      document.body.requestPointerLock();
-    } catch (e) {}
-  }
+    document.getElementById('hostBtn').onclick = () => {
+      statusEl.innerText = "Creating room...";
+      peer = new Peer('VALO1V1-' + roomCode);
+      peer.on('open', () => {
+        statusEl.innerHTML = `Room Code: <span style="font-size:1.4em;color:#fff">${roomCode}</span><br>Waiting for friend...`;
+      });
+      peer.on('connection', (connection) => {
+        conn = connection;
+        setupConnection();
+      });
+    };
 
-  startBtn.addEventListener('click', startGame);
+    document.getElementById('joinBtn').onclick = () => {
+      const code = document.getElementById('joinInput').value.trim().toUpperCase();
+      if (!code) return;
+      statusEl.innerText = "Connecting...";
+      peer = new Peer();
+      peer.on('open', () => {
+        conn = peer.connect('VALO1V1-' + code);
+        setupConnection();
+      });
+    };
 
-  var audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  function playTone(freq, type, duration, vol) {
-    try {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      var osc = audioCtx.createOscillator();
-      var gain = audioCtx.createGain();
-      osc.type = type || 'sine';
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      gain.gain.setValueAtTime(vol || 0.08, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (duration || 0.12));
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + (duration || 0.12));
-    } catch (e) {}
-  }
+    function setupConnection() {
+      conn.on('open', () => {
+        document.getElementById('menu').style.display = 'none';
+        document.getElementById('hud').style.display = 'block';
+        initGame();
+      });
+      conn.on('data', handleNetworkData);
+    }
 
-  var state = {
-    coins: 50,
-    water: 100,
-    maxWater: 100,
-    harvestedValue: 0,
-    harvestedCount: 0,
-    selectedSlot: 0,
-    toolTier: 1,
-    autoHarvester: false,
-    autoSeeder: false,
-    sprinklers: false,
-    cows: 0,
-    raining: false,
-    seeds: { wheat: 5, carrot: 2, pumpkin: 0, golden: 0 }
-  };
+    // --- 3D GAME ENGINE (Three.js) ---
+    let scene, camera, renderer, enemyMesh, gunMesh;
+    let myHp = 100, myScore = 0, enemyScore = 0;
+    let velocity = new THREE.Vector3();
+    let canJump = false;
+    const keys = {};
+    const walls = [];
+    const spawnPoints = [
+      new THREE.Vector3(-18, 2, -18),
+      new THREE.Vector3(18, 2, 18),
+      new THREE.Vector3(-18, 2, 18),
+      new THREE.Vector3(18, 2, -18)
+    ];
 
-  var CROPS = {
-    wheat:   { name: 'Wheat',        growTime: 8,  value: 15,  color: 0xf4d03f, height: 1.1 },
-    carrot:  { name: 'Carrot',       growTime: 12, value: 30,  color: 0xe67e22, height: 0.7 },
-    pumpkin: { name: 'Pumpkin',      growTime: 18, value: 65,  color: 0xd35400, height: 0.9 },
-    golden:  { name: 'Golden Berry', growTime: 25, value: 150, color: 0xffd700, height: 1.3 }
-  };
+    function initGame() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x87ceeb);
+      scene.fog = new THREE.Fog(0x87ceeb, 10, 80);
 
-  var HOTBAR_ITEMS = new Array(
-    { id: 'water',   label: 'Water Can',     type: 'tool' },
-    { id: 'scythe',  label: 'Harvester',     type: 'tool' },
-    { id: 'wheat',   label: 'Wheat Seed',    type: 'seed' },
-    { id: 'carrot',  label: 'Carrot Seed',   type: 'seed' },
-    { id: 'pumpkin', label: 'Pumpkin Seed',  type: 'seed' },
-    { id: 'golden',  label: 'Golden Seed',   type: 'seed' }
-  );
+      camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+      respawn();
 
-  var scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87ceeb);
-  scene.fog = new THREE.FogExp2(0x87ceeb, 0.012);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
 
-  var camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 200);
-  camera.position.set(0, 2.2, 14);
+      // Lighting
+      const light = new THREE.DirectionalLight(0xffffff, 1);
+      light.position.set(10, 30, 10);
+      scene.add(light);
+      scene.add(new THREE.AmbientLight(0x404040, 1.5));
 
-  var renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  document.body.appendChild(renderer.domElement);
+      // Floor
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(50, 1, 50),
+        new THREE.MeshLambertMaterial({ color: 0x3a4454 })
+      );
+      floor.position.y = -0.5;
+      scene.add(floor);
 
-  var hemiLight = new THREE.HemisphereLight(0xffffff, 0x446633, 0.85);
-  scene.add(hemiLight);
+      // Arena Walls & Cover (Valorant style boxes)
+      createBox(0, 2.5, -25, 50, 5, 1, 0x1f2731); // North
+      createBox(0, 2.5, 25, 50, 5, 1, 0x1f2731);  // South
+      createBox(-25, 2.5, 0, 1, 5, 50, 0x1f2731); // West
+      createBox(25, 2.5, 0, 1, 5, 50, 0x1f2731);  // East
 
-  var sunLight = new THREE.DirectionalLight(0xfff5e0, 1.3);
-  sunLight.position.set(30, 50, 25);
-  sunLight.castShadow = true;
-  sunLight.shadow.mapSize.width = 2048;
-  sunLight.shadow.mapSize.height = 2048;
-  scene.add(sunLight);
+      // Mid Cover
+      createBox(0, 1.5, 0, 4, 3, 4, 0xd9822b);
+      createBox(-10, 1.5, -8, 3, 3, 6, 0x5c6b73);
+      createBox(10, 1.5, 8, 3, 3, 6, 0x5c6b73);
+      createBox(-10, 1.5, 10, 4, 3, 4, 0xd9822b);
+      createBox(10, 1.5, -10, 4, 3, 4, 0xd9822b);
 
-  var ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(160, 160),
-    new THREE.MeshStandardMaterial({ color: 0x4e8c3a, roughness: 0.9 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
+      // First-Person Gun Model
+      gunMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.15, 0.6),
+        new THREE.MeshLambertMaterial({ color: 0x222222 })
+      );
+      gunMesh.position.set(0.3, -0.25, -0.5);
+      camera.add(gunMesh);
+      scene.add(camera);
 
-  var barnGroup = new THREE.Group();
-  var barnBody = new THREE.Mesh(
-    new THREE.BoxGeometry(10, 6, 8),
-    new THREE.MeshStandardMaterial({ color: 0x9e2a2b, roughness: 0.7 })
-  );
-  barnBody.position.y = 3;
-  barnBody.castShadow = true;
-  barnBody.receiveShadow = true;
-  barnGroup.add(barnBody);
+      // Enemy Player Avatar
+      enemyMesh = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1.8, 1),
+        new THREE.MeshLambertMaterial({ color: 0xff4655 })
+      );
+      body.position.y = -0.9;
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, 0.6, 0.6),
+        new THREE.MeshLambertMaterial({ color: 0xffccaa })
+      );
+      head.position.y = 0.3;
+      head.name = "HEAD";
+      enemyMesh.add(body);
+      enemyMesh.add(head);
+      enemyMesh.position.set(0, -10, 0); // Hide until network updates
+      scene.add(enemyMesh);
 
-  var barnRoof = new THREE.Mesh(
-    new THREE.ConeGeometry(7.5, 4, 4),
-    new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.8 })
-  );
-  barnRoof.position.y = 8;
-  barnRoof.rotation.y = Math.PI / 4;
-  barnGroup.add(barnRoof);
+      // Controls & Events
+      document.addEventListener('keydown', e => keys[e.code] = true);
+      document.addEventListener('keyup', e => keys[e.code] = false);
+      document.body.onclick = () => document.body.requestPointerLock();
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mousedown', shoot);
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
 
-  var barnDoor = new THREE.Mesh(
-    new THREE.BoxGeometry(3, 4, 0.3),
-    new THREE.MeshStandardMaterial({ color: 0x5c3a21 })
-  );
-  barnDoor.position.set(0, 2, 4.05);
-  barnGroup.add(barnDoor);
+      animate();
+    }
 
+    function createBox(x, y, z, w, h, d, color) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshLambertMaterial({ color })
+      );
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+      walls.push(new THREE.Box3().setFromObject(mesh));
+    }
+
+    function onMouseMove(e) {
+      if (document.pointerLockElement !== document.body) return;
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y -= e.movementX * 0.002;
+      camera.rotation.x -= e.movementY * 0.002;
+      camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camera.rotation.x));
+    }
+
+    function shoot() {
+      if (document.pointerLockElement !== document.body) return;
+
+      // Gun recoil visual
+      gunMesh.position.z = -0.35;
+      setTimeout(() => gunMesh.position.z = -0.5, 80);
+
+      // Raycast from center of screen
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+
+      // Check walls first so we don't shoot through cover
+      const wallHits = raycaster.intersectObjects(scene.children.filter(c => c.geometry && c !== floor));
+      const enemyHits = raycaster.intersectObjects(enemyMesh.children);
+
+      if (enemyHits.length > 0) {
+        const enemyDist = enemyHits[0].distance;
+        const wallDist = wallHits.length > 0 ? wallHits[0].distance : Infinity;
+        if (enemyDist < wallDist) {
+          const isHeadshot = enemyHits[0].object.name === "HEAD";
+          const dmg = isHeadshot ? 100 : 35; // One-tap headshot like Vandal!
+          conn.send({ type: 'hit', dmg });
+        }
+      }
+    }
+
+    function handleNetworkData(data) {
+      if (data.type === 'move') {
+        enemyMesh.position.set(data.x, data.y, data.z);
+        enemyMesh.rotation.y = data.ry;
+      } else if (data.type === 'hit') {
+        myHp -= data.dmg;
+        if (myHp <= 0) {
+          conn.send({ type: 'kill' });
+          enemyScore++;
+          document.getElementById('enemyScore').innerText = enemyScore;
+          respawn();
+        }
+        document.getElementById('hp').innerText = myHp;
+      } else if (data.type === 'kill') {
+        myScore++;
