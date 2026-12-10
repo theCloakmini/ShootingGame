@@ -61,7 +61,7 @@
   .slot span.key { font-size: 10px; opacity: 0.7; margin-bottom: 2px; }
 
   #lock-screen {
-    position: fixed; inset: 0; background: rgba(10, 15, 10, 0.75);
+    position: fixed; inset: 0; background: rgba(10, 15, 10, 0.78);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     color: #fff; z-index: 30; text-align: center; cursor: pointer;
   }
@@ -135,16 +135,23 @@
   </div>
 </div>
 
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://jsdelivr.net"
-  }
-}
-</script>
+<script src="https://cloudflare.com"></script>
+<script>
+const lockScreen = document.getElementById('lock-screen');
+const shopModal = document.getElementById('shop-modal');
+let isPlaying = false;
+let yaw = 0;
+let pitch = 0;
 
-<script type="module">
-import * as THREE from 'three';
+function startGame() {
+  isPlaying = true;
+  lockScreen.style.display = 'none';
+  try {
+    document.body.requestPointerLock();
+  } catch (e) {}
+}
+
+lockScreen.addEventListener('click', startGame);
 
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 function playTone(freq, type = 'sine', duration = 0.12, vol = 0.08) {
@@ -224,7 +231,6 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Barn
 const barnGroup = new THREE.Group();
 const barnBody = new THREE.Mesh(
   new THREE.BoxGeometry(10, 6, 8),
@@ -253,7 +259,6 @@ barnGroup.add(barnDoor);
 barnGroup.position.set(0, 0, -14);
 scene.add(barnGroup);
 
-// Well
 const wellGroup = new THREE.Group();
 const wellBase = new THREE.Mesh(
   new THREE.CylinderGeometry(1.5, 1.6, 1.2, 16),
@@ -273,14 +278,8 @@ wellGroup.add(wellWater);
 wellGroup.position.set(-10, 0, -6);
 scene.add(wellGroup);
 
-// Farm Plots
 const plots = [];
 const plotGroup = new THREE.Group();
 const dryMat = new THREE.MeshStandardMaterial({ color: 0x6e472b, roughness: 1 });
 const wetMat = new THREE.MeshStandardMaterial({ color: 0x3b2313, roughness: 0.7 });
 
-for (let row = 0; row < 5; row++) {
-  for (let col = 0; col < 6; col++) {
-    const x = (col - 2.5) * 2.6;
-    const z = (row - 1) * 2.6;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.25, 2.2), dryMat);
