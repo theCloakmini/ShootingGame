@@ -60,7 +60,6 @@
   }
   .slot span.key { font-size: 10px; opacity: 0.7; margin-bottom: 2px; }
 
-  /* Start / Pause Screen */
   #lock-screen {
     position: fixed; inset: 0; background: rgba(10, 15, 10, 0.82);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -73,11 +72,9 @@
     padding: 16px 44px; font-size: 22px; font-weight: bold;
     border-radius: 14px; cursor: pointer;
     box-shadow: 0 6px 20px rgba(76, 175, 80, 0.45);
-    transition: transform 0.1s, background 0.15s;
   }
-  #start-btn:hover { background: #5cc460; transform: scale(1.04); }
+  #start-btn:hover { background: #5cc460; }
 
-  /* Shop Modal */
   #shop-modal {
     position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75);
     display: none; align-items: center; justify-content: center; z-index: 25;
@@ -125,7 +122,7 @@
     <strong>1–6</strong> Select Slot &bull; <strong>E</strong> Open Barn Shop / Refill Water at Well<br>
     <em>Water dry soil first, then plant seeds! Press ESC anytime to pause.</em>
   </p>
-  <button id="start-btn" onclick="document.getElementById('lock-screen').style.display='none'; if(window.startGame) window.startGame();">START</button>
+  <button id="start-btn">START</button>
 </div>
 
 <div id="shop-modal">
@@ -155,15 +152,15 @@ let isPlaying = false;
 let yaw = 0;
 let pitch = 0;
 
-window.startGame = function() {
+function startGame() {
   isPlaying = true;
   lockScreen.style.display = 'none';
   try {
     document.body.requestPointerLock();
   } catch (e) {}
-};
+}
 
-startBtn.addEventListener('click', window.startGame);
+startBtn.addEventListener('click', startGame);
 
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 function playTone(freq, type, duration, vol) {
@@ -274,3 +271,11 @@ scene.add(barnGroup);
 
 const wellGroup = new THREE.Group();
 const wellBase = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.5, 1.6, 1.2, 16),
+  new THREE.MeshStandardMaterial({ color: 0x7f8c8d, roughness: 0.9 })
+);
+wellBase.position.y = 0.6;
+wellBase.castShadow = true;
+wellGroup.add(wellBase);
+
+const wellWater = new THREE.Mesh(
