@@ -1,6 +1,3 @@
-</script>
-</body>
-</html>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,7 +5,7 @@
 <title>3D Homestead Farm</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-  body { overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; background: #111; }
+  body { overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; background: #1a261a; }
   canvas { display: block; width: 100vw; height: 100vh; }
 
   #crosshair {
@@ -26,7 +23,7 @@
 
   #hud {
     position: fixed; top: 16px; left: 16px;
-    color: #fff; background: rgba(20, 25, 20, 0.75);
+    color: #fff; background: rgba(20, 25, 20, 0.78);
     padding: 12px 18px; border-radius: 12px;
     backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,0.15);
     pointer-events: none; z-index: 10; line-height: 1.5;
@@ -64,7 +61,7 @@
   .slot span.key { font-size: 10px; opacity: 0.7; margin-bottom: 2px; }
 
   #lock-screen {
-    position: fixed; inset: 0; background: rgba(10, 15, 10, 0.72);
+    position: fixed; inset: 0; background: rgba(10, 15, 10, 0.75);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     color: #fff; z-index: 30; text-align: center; cursor: pointer;
   }
@@ -109,7 +106,6 @@
 </div>
 
 <div id="prompt">Press [E] to interact</div>
-
 <div id="hotbar"></div>
 
 <div id="lock-screen">
@@ -142,7 +138,7 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "https://unpkg.com"
+    "three": "https://jsdelivr.net"
   }
 }
 </script>
@@ -152,17 +148,19 @@ import * as THREE from 'three';
 
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 function playTone(freq, type = 'sine', duration = 0.12, vol = 0.08) {
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime + duration);
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (e) {}
 }
 
 const state = {
