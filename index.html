@@ -148,6 +148,41 @@
       width: 2px;
       height: 14px;
     }
+    #hitMarker {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 28px;
+      height: 28px;
+      opacity: 0;
+      transform: translate(-50%, -50%);
+    }
+    #hitMarker.visible { opacity: 1; }
+    #hitMarker span {
+      position: absolute;
+      top: 13px;
+      left: 10px;
+      width: 8px;
+      height: 2px;
+      background: #fff;
+    }
+    #hitMarker span:nth-child(1) { transform: translateY(-7px) rotate(45deg); }
+    #hitMarker span:nth-child(2) { transform: translate(7px) rotate(-45deg); }
+    #hitMarker span:nth-child(3) { transform: translateY(7px) rotate(-45deg); }
+    #hitMarker span:nth-child(4) { transform: translate(-7px) rotate(45deg); }
+    #damageFlash {
+      position: fixed;
+      inset: 0;
+      z-index: 9;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(transparent 35%, rgba(255, 40, 55, 0.55));
+    }
+    #damageFlash.visible { animation: damage-flash 220ms ease-out; }
+    @keyframes damage-flash {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
   </style>
 </head>
 <body>
@@ -166,8 +201,10 @@
     <div id="scoreboard">YOU: <span id="myScore">0</span> | ENEMY: <span id="enemyScore">0</span></div>
     <div id="instructions">Click to lock mouse<br>WASD: Move | SPACE: Jump | CLICK: Shoot</div>
     <div id="crosshair"></div>
+    <div id="hitMarker" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <div id="stats">HP: <span id="hp">100</span></div>
   </div>
+  <div id="damageFlash" aria-hidden="true"></div>
 
   <script>
     "use strict";
@@ -206,6 +243,10 @@
     let isHost = false;
     let roomCode = "";
     let scene, camera, renderer, enemyMesh, gunMesh;
+    let enemyTarget = null;
+    let enemyRotationTarget = 0;
+    let hasEnemyState = false;
+    let hitMarkerTimer = null;
     let myHp = 100;
     let myScore = 0;
     let enemyScore = 0;
@@ -376,6 +417,7 @@
       enemyMesh.add(head);
       enemyMesh.position.set(0, -10, 0);
       scene.add(enemyMesh);
+      enemyTarget = new THREE.Vector3();
 
       document.addEventListener("keydown", onKeyDown);
       document.addEventListener("keyup", event => {
@@ -448,6 +490,7 @@
 
       if (enemyHit && enemyHit.distance < wallDistance) {
         end = enemyHit.point.clone();
+        showHitMarker();
         const damage = enemyHit.object.name === "HEAD" ? 100 : 35;
         if (connection && connection.open) {
           connection.send({ type: "hit", damage });
@@ -470,6 +513,13 @@
       }, 80);
     }
 
+    function showHitMarker() {
+      const marker = document.getElementById("hitMarker");
+      marker.classList.add("visible");
+      clearTimeout(hitMarkerTimer);
+      hitMarkerTimer = setTimeout(() => marker.classList.remove("visible"), 180);
+    }
+
     function respawn() {
       if (isRespawning) return;
       const spawn = spawnPoints[Math.floor(Math.random() * spawnPoints.length)].clone();
@@ -485,12 +535,23 @@
       if (!data || typeof data !== "object") return;
 
       if (data.type === "state" && enemyMesh) {
-        enemyMesh.position.set(data.p[0], data.p[1] - 2, data.p[2]);
-        enemyMesh.rotation.y = data.ry || 0;
+        if (!Array.isArray(data.p) || data.p.length !== 3 ||
+            !data.p.every(Number.isFinite) || !Number.isFinite(data.ry)) return;
+        enemyTarget.set(data.p[0], data.p[1] - 2, data.p[2]);
+        enemyRotationTarget = data.ry;
+        if (!hasEnemyState) {
+          enemyMesh.position.copy(enemyTarget);
+          enemyMesh.rotation.y = enemyRotationTarget;
+          hasEnemyState = true;
+        }
       } else if (data.type === "hit") {
         if (isRespawning) return;
         myHp = Math.max(0, myHp - Number(data.damage || 0));
         document.getElementById("hp").textContent = myHp;
+        const damageFlash = document.getElementById("damageFlash");
+        damageFlash.classList.remove("visible");
+        void damageFlash.offsetWidth;
+        damageFlash.classList.add("visible");
 
         if (myHp === 0) {
           enemyScore++;
@@ -572,6 +633,16 @@
       const dt = Math.min((now - (animate.lastTime || now)) / 1000, 0.05);
       animate.lastTime = now;
       movePlayer(dt);
+
+      if (hasEnemyState) {
+        const smoothing = 1 - Math.exp(-12 * dt);
+        enemyMesh.position.lerp(enemyTarget, smoothing);
+        const rotationDelta = Math.atan2(
+          Math.sin(enemyRotationTarget - enemyMesh.rotation.y),
+          Math.cos(enemyRotationTarget - enemyMesh.rotation.y)
+        );
+        enemyMesh.rotation.y += rotationDelta * smoothing;
+      }
 
       if (connection && connection.open && now - lastNetworkSend >= 50) {
         connection.send({
