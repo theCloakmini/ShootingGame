@@ -115,6 +115,27 @@
       font-size: 1.5rem;
       font-weight: bold;
     }
+    #weaponName {
+      display: block;
+      margin-top: 4px;
+      color: #00f5d4;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+    }
+    #pickupPrompt {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 16px;
+      background: rgba(15, 25, 35, 0.88);
+      color: #fff;
+      font-weight: bold;
+      opacity: 0;
+      transition: opacity 120ms ease-out;
+      white-space: nowrap;
+    }
+    #pickupPrompt.visible { opacity: 1; }
     #instructions {
       position: absolute;
       top: 18px;
@@ -199,10 +220,11 @@
 
   <div id="hud">
     <div id="scoreboard">YOU: <span id="myScore">0</span> | ENEMY: <span id="enemyScore">0</span></div>
-    <div id="instructions">Click to lock mouse<br>WASD: Move | SPACE: Jump | CLICK: Shoot</div>
+    <div id="instructions">Click to lock mouse<br>WASD: Move | SPACE: Jump | CLICK: Shoot<br>E: Pick up | G: Drop</div>
     <div id="crosshair"></div>
     <div id="hitMarker" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-    <div id="stats">HP: <span id="hp">100</span></div>
+    <div id="stats">HP: <span id="hp">100</span><span id="weaponName">Pistol</span></div>
+    <div id="pickupPrompt" aria-live="polite"></div>
   </div>
   <div id="damageFlash" aria-hidden="true"></div>
 
@@ -258,6 +280,24 @@
     const wallMeshes = [];
     const walls = [];
     const spawnPoints = [];
+    const weaponPickups = new Map();
+    const weaponStats = {
+      pistol: { name: "Pistol", damage: 35, color: 0x222222, scale: 1 },
+      rifle: { name: "Rifle", damage: 45, color: 0x00bfa5, scale: 1.25 },
+      shotgun: { name: "Shotgun", damage: 60, color: 0xffa726, scale: 1.45 }
+    };
+    const weaponSpawnPoints = {
+      "spawn-rifle-west": { weapon: "rifle", x: -7, z: 0 },
+      "spawn-rifle-east": { weapon: "rifle", x: 7, z: 0 },
+      "spawn-shotgun-north": { weapon: "shotgun", x: 0, z: -7 },
+      "spawn-shotgun-south": { weapon: "shotgun", x: 0, z: 7 }
+    };
+    const weaponRespawnTimers = new Set();
+    let heldWeapon = "pistol";
+    let nearbyWeapon = null;
+    let enemyGunMesh = null;
+    let forwardVector, rightVector, movementVector;
+    let playerBox;
 
     function makeRoomCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -348,6 +388,10 @@
 
     function initGame() {
       velocity = new THREE.Vector3();
+      forwardVector = new THREE.Vector3();
+      rightVector = new THREE.Vector3();
+      movementVector = new THREE.Vector3();
+      playerBox = new THREE.Box3();
       spawnPoints.push(
         new THREE.Vector3(-18, 2, -18),
         new THREE.Vector3(18, 2, 18),
@@ -367,7 +411,8 @@
       respawn();
 
       renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.setSize(window.innerWidth, window.innerHeight);
       document.body.appendChild(renderer.domElement);
 
@@ -393,6 +438,10 @@
       createWall(-10, 1.5, 10, 4, 3, 4, 0xd9822b);
       createWall(10, 1.5, -10, 4, 3, 4, 0xd9822b);
 
+      for (const [id, spawn] of Object.entries(weaponSpawnPoints)) {
+        createWeaponPickup(id, spawn.weapon, spawn.x, spawn.z);
+      }
+
       gunMesh = new THREE.Mesh(
         new THREE.BoxGeometry(0.12, 0.15, 0.6),
         new THREE.MeshLambertMaterial({ color: 0x222222 })
@@ -415,9 +464,16 @@
       head.name = "HEAD";
       enemyMesh.add(body);
       enemyMesh.add(head);
+      enemyGunMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.12, 0.12),
+        new THREE.MeshLambertMaterial({ color: weaponStats.pistol.color })
+      );
+      enemyGunMesh.position.set(0.55, 1.3, -0.15);
+      enemyMesh.add(enemyGunMesh);
       enemyMesh.position.set(0, -10, 0);
       scene.add(enemyMesh);
       enemyTarget = new THREE.Vector3();
+      setHeldWeapon("pistol");
 
       document.addEventListener("keydown", onKeyDown);
       document.addEventListener("keyup", event => {
@@ -445,12 +501,130 @@
       walls.push(new THREE.Box3().setFromObject(mesh));
     }
 
+    function createWeaponPickup(id, weapon, x, z) {
+      if (!weaponStats[weapon] || weaponPickups.has(id)) return;
+      const info = weaponStats[weapon];
+      const mesh = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.14, 0.18),
+        new THREE.MeshLambertMaterial({ color: info.color, emissive: info.color, emissiveIntensity: 0.18 })
+      );
+      const barrel = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, 0.08, 0.08),
+        new THREE.MeshLambertMaterial({ color: 0x202832 })
+      );
+      barrel.position.x = 0.43;
+      const grip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.13, 0.22, 0.15),
+        new THREE.MeshLambertMaterial({ color: 0x202832 })
+      );
+      grip.position.set(-0.1, -0.15, 0);
+      mesh.add(body, barrel, grip);
+      mesh.position.set(x, 0.65, z);
+      mesh.rotation.y = Math.PI / 4;
+      scene.add(mesh);
+      weaponPickups.set(id, {
+        id,
+        weapon,
+        mesh,
+        baseY: mesh.position.y,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function removeWeaponPickup(id) {
+      const pickup = weaponPickups.get(id);
+      if (!pickup) return;
+      scene.remove(pickup.mesh);
+      weaponPickups.delete(id);
+      const spawn = weaponSpawnPoints[id];
+      if (spawn && !weaponRespawnTimers.has(id)) {
+        weaponRespawnTimers.add(id);
+        setTimeout(() => {
+          weaponRespawnTimers.delete(id);
+          createWeaponPickup(id, spawn.weapon, spawn.x, spawn.z);
+        }, 15000);
+      }
+    }
+
+    function setHeldWeapon(weapon) {
+      if (!weaponStats[weapon]) return;
+      heldWeapon = weapon;
+      gunMesh.material.color.setHex(weaponStats[weapon].color);
+      gunMesh.scale.setScalar(weaponStats[weapon].scale);
+      document.getElementById("weaponName").textContent = weaponStats[weapon].name;
+    }
+
+    function getDropPosition() {
+      return [
+        camera.position.x - Math.sin(camera.rotation.y) * 1.4,
+        0.65,
+        camera.position.z - Math.cos(camera.rotation.y) * 1.4
+      ];
+    }
+
+    function dropHeldWeapon() {
+      if (heldWeapon === "pistol") return;
+      const dropped = { id: "drop-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7), weapon: heldWeapon, p: getDropPosition() };
+      createWeaponPickup(dropped.id, dropped.weapon, dropped.p[0], dropped.p[2]);
+      setHeldWeapon("pistol");
+      if (connection && connection.open) connection.send({ type: "drop", ...dropped });
+    }
+
+    function pickUpNearbyWeapon() {
+      if (!nearbyWeapon) return;
+      const pickup = weaponPickups.get(nearbyWeapon);
+      if (!pickup) return;
+      const dropped = heldWeapon === "pistol" ? null : {
+        id: "drop-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+        weapon: heldWeapon,
+        p: getDropPosition()
+      };
+      removeWeaponPickup(pickup.id);
+      if (dropped) createWeaponPickup(dropped.id, dropped.weapon, dropped.p[0], dropped.p[2]);
+      setHeldWeapon(pickup.weapon);
+      nearbyWeapon = null;
+      if (connection && connection.open) {
+        connection.send({
+          type: "pickup",
+          id: pickup.id,
+          weapon: pickup.weapon,
+          dropped
+        });
+      }
+    }
+
+    function updateWeaponPickups(now) {
+      let closest = null;
+      let closestDistance = 3.2;
+      for (const pickup of weaponPickups.values()) {
+        pickup.mesh.position.y = pickup.baseY + Math.sin(now / 450 + pickup.phase) * 0.08;
+        pickup.mesh.rotation.y += 0.012;
+        const distance = camera.position.distanceTo(pickup.mesh.position);
+        if (distance < closestDistance) {
+          closest = pickup;
+          closestDistance = distance;
+        }
+      }
+      nearbyWeapon = closest ? closest.id : null;
+      const prompt = document.getElementById("pickupPrompt");
+      if (closest) {
+        prompt.textContent = "E — PICK UP " + weaponStats[closest.weapon].name.toUpperCase() +
+          (heldWeapon === "pistol" ? "" : " · SWAP CURRENT");
+        prompt.classList.add("visible");
+      } else {
+        prompt.classList.remove("visible");
+      }
+    }
+
     function onKeyDown(event) {
       keys[event.code] = true;
       if (event.code === "Space" && !event.repeat && canJump) {
         velocity.y = 7.5;
         canJump = false;
       }
+      if (!event.repeat && event.code === "KeyE") pickUpNearbyWeapon();
+      if (!event.repeat && event.code === "KeyG") dropHeldWeapon();
     }
 
     function onMouseMove(event) {
@@ -491,7 +665,7 @@
       if (enemyHit && enemyHit.distance < wallDistance) {
         end = enemyHit.point.clone();
         showHitMarker();
-        const damage = enemyHit.object.name === "HEAD" ? 100 : 35;
+        const damage = enemyHit.object.name === "HEAD" ? 100 : weaponStats[heldWeapon].damage;
         if (connection && connection.open) {
           connection.send({ type: "hit", damage });
         }
@@ -537,6 +711,7 @@
       if (data.type === "state" && enemyMesh) {
         if (!Array.isArray(data.p) || data.p.length !== 3 ||
             !data.p.every(Number.isFinite) || !Number.isFinite(data.ry)) return;
+        if (weaponStats[data.w]) enemyGunMesh.material.color.setHex(weaponStats[data.w].color);
         enemyTarget.set(data.p[0], data.p[1] - 2, data.p[2]);
         enemyRotationTarget = data.ry;
         if (!hasEnemyState) {
@@ -544,6 +719,20 @@
           enemyMesh.rotation.y = enemyRotationTarget;
           hasEnemyState = true;
         }
+      } else if (data.type === "pickup") {
+        if (typeof data.id !== "string" || !weaponStats[data.weapon]) return;
+        removeWeaponPickup(data.id);
+        const dropped = data.dropped;
+        if (dropped && typeof dropped.id === "string" && weaponStats[dropped.weapon] &&
+            Array.isArray(dropped.p) && dropped.p.length === 3 && dropped.p.every(Number.isFinite)) {
+          createWeaponPickup(dropped.id, dropped.weapon, dropped.p[0], dropped.p[2]);
+        }
+        enemyGunMesh.material.color.setHex(weaponStats[data.weapon].color);
+      } else if (data.type === "drop") {
+        if (typeof data.id !== "string" || !weaponStats[data.weapon] ||
+            !Array.isArray(data.p) || data.p.length !== 3 || !data.p.every(Number.isFinite)) return;
+        createWeaponPickup(data.id, data.weapon, data.p[0], data.p[2]);
+        enemyGunMesh.material.color.setHex(weaponStats.pistol.color);
       } else if (data.type === "hit") {
         if (isRespawning) return;
         myHp = Math.max(0, myHp - Number(data.damage || 0));
@@ -572,26 +761,26 @@
     function movePlayer(dt) {
       if (!camera) return;
 
-      const forward = new THREE.Vector3(
+      forwardVector.set(
         -Math.sin(camera.rotation.y),
         0,
         -Math.cos(camera.rotation.y)
       );
-      const right = new THREE.Vector3(
+      rightVector.set(
         Math.cos(camera.rotation.y),
         0,
         -Math.sin(camera.rotation.y)
       );
-      const movement = new THREE.Vector3();
+      movementVector.set(0, 0, 0);
 
-      if (keys.KeyW) movement.add(forward);
-      if (keys.KeyS) movement.sub(forward);
-      if (keys.KeyD) movement.add(right);
-      if (keys.KeyA) movement.sub(right);
-      if (movement.lengthSq() > 0) movement.normalize().multiplyScalar(8 * dt);
+      if (keys.KeyW) movementVector.add(forwardVector);
+      if (keys.KeyS) movementVector.sub(forwardVector);
+      if (keys.KeyD) movementVector.add(rightVector);
+      if (keys.KeyA) movementVector.sub(rightVector);
+      if (movementVector.lengthSq() > 0) movementVector.normalize().multiplyScalar(8 * dt);
 
-      moveAxis("x", movement.x);
-      moveAxis("z", movement.z);
+      moveAxis("x", movementVector.x);
+      moveAxis("z", movementVector.z);
 
       camera.position.x = Math.max(-24, Math.min(24, camera.position.x));
       camera.position.z = Math.max(-24, Math.min(24, camera.position.z));
@@ -610,18 +799,8 @@
       const oldPosition = camera.position[axis];
       camera.position[axis] += amount;
 
-      const playerBox = new THREE.Box3(
-        new THREE.Vector3(
-          camera.position.x - 0.35,
-          0,
-          camera.position.z - 0.35
-        ),
-        new THREE.Vector3(
-          camera.position.x + 0.35,
-          2.4,
-          camera.position.z + 0.35
-        )
-      );
+      playerBox.min.set(camera.position.x - 0.35, 0, camera.position.z - 0.35);
+      playerBox.max.set(camera.position.x + 0.35, 2.4, camera.position.z + 0.35);
 
       if (walls.some(wall => wall.intersectsBox(playerBox))) {
         camera.position[axis] = oldPosition;
@@ -633,6 +812,7 @@
       const dt = Math.min((now - (animate.lastTime || now)) / 1000, 0.05);
       animate.lastTime = now;
       movePlayer(dt);
+      updateWeaponPickups(now);
 
       if (hasEnemyState) {
         const smoothing = 1 - Math.exp(-12 * dt);
@@ -648,7 +828,8 @@
         connection.send({
           type: "state",
           p: [camera.position.x, camera.position.y, camera.position.z],
-          ry: camera.rotation.y
+          ry: camera.rotation.y,
+          w: heldWeapon
         });
         lastNetworkSend = now;
       }
